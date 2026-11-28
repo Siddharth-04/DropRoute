@@ -130,4 +130,14 @@ public class RouteController {
 
         return ResponseEntity.ok(response);
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> revokeRoute(@PathVariable UUID id, Authentication authentication) {
+
+        UUID userId = (UUID) authentication.getPrincipal();
+
+        routeService.revokeRoute(id, userId);
+
+        return ResponseEntity.noContent().build();
+    }
 }

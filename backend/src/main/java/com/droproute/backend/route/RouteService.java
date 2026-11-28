@@ -117,4 +117,20 @@ public class RouteService {
 
         return routeRepository.save(route);
     }
+
+    public void revokeRoute(UUID routeId, UUID ownerId) {
+
+        Route route = getRouteById(routeId, ownerId);
+
+        if (route.getStatus() != RouteStatus.ACTIVE) {
+            throw new IllegalArgumentException(
+                    "Only active routes can be revoked"
+            );
+        }
+
+        route.setStatus(RouteStatus.REVOKED);
+        route.setRevokedAt(LocalDateTime.now());
+
+        routeRepository.save(route);
+    }
 }

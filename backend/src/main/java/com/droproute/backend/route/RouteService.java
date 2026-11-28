@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -85,5 +86,35 @@ public class RouteService {
         }
 
         return route;
+    }
+
+    public List<Route> getRoutesByOwnerId(UUID ownerId) {
+        return routeRepository.findAllByFileOwnerId(ownerId);
+    }
+
+    public Route getRouteById(UUID routeId, UUID ownerID){
+        return routeRepository.findByIdAndFileOwnerId(routeId,ownerID).
+                orElseThrow(() -> new IllegalArgumentException("Route not found"));
+    }
+
+    public Route updateRoute(UUID routeId, UUID ownerId, LocalDateTime expiresAt) {
+
+        Route route = getRouteById(routeId, ownerId);
+
+        if (route.getStatus() != RouteStatus.ACTIVE) {
+            throw new IllegalArgumentException(
+                    "Only active routes can be updated"
+            );
+        }
+
+        if (expiresAt != null && !expiresAt.isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException(
+                    "Expiration date must be in the future"
+            );
+        }
+
+        route.setExpiresAt(expiresAt);
+
+        return routeRepository.save(route);
     }
 }

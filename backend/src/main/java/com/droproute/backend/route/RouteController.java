@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -55,5 +56,78 @@ public class RouteController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(response);
+    }
+
+    @GetMapping
+    public ResponseEntity<List<RouteResponse>> getMyRoutes(
+            Authentication authentication
+    ) {
+        UUID userId = (UUID) authentication.getPrincipal();
+
+        List<Route> routes = routeService.getRoutesByOwnerId(userId);
+
+        List<RouteResponse> response = routes.stream()
+                .map(route -> new RouteResponse(
+                        route.getId(),
+                        route.getFile().getId(),
+                        route.getSecureToken(),
+                        "http://localhost:8080/d/" + route.getSecureToken(),
+                        route.getStatus(),
+                        route.getCreatedAt(),
+                        route.getExpiresAt(),
+                        route.getRevokedAt()
+                ))
+                .toList();
+
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<RouteResponse> getRouteById(
+            @PathVariable UUID id,
+            Authentication authentication
+    ) {
+
+        UUID userId = (UUID) authentication.getPrincipal();
+
+        Route route = routeService.getRouteById(id, userId);
+
+        RouteResponse response = new RouteResponse(
+                route.getId(),
+                route.getFile().getId(),
+                route.getSecureToken(),
+                "http://localhost:8080/d/" + route.getSecureToken(),
+                route.getStatus(),
+                route.getCreatedAt(),
+                route.getExpiresAt(),
+                route.getRevokedAt()
+        );
+
+        return ResponseEntity.ok(response);
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<RouteResponse> updateRoute(@PathVariable UUID id, @RequestBody UpdateRouteRequest request, Authentication authentication) {
+
+        UUID userId = (UUID) authentication.getPrincipal();
+
+        Route route = routeService.updateRoute(
+                id,
+                userId,
+                request.getExpiresAt()
+        );
+
+        RouteResponse response = new RouteResponse(
+                route.getId(),
+                route.getFile().getId(),
+                route.getSecureToken(),
+                "http://localhost:8080/d/" + route.getSecureToken(),
+                route.getStatus(),
+                route.getCreatedAt(),
+                route.getExpiresAt(),
+                route.getRevokedAt()
+        );
+
+        return ResponseEntity.ok(response);
     }
 }

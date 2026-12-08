@@ -46,6 +46,17 @@ public class Route {
     @Column(name = "revoked_at")
     private LocalDateTime revokedAt;
 
+    @Column(name = "download_count", nullable = false)
+    private int downloadCount = 0;
+
+    public int getDownloadCount() {
+        return downloadCount;
+    }
+
+    public void setDownloadCount(int downloadCount) {
+        this.downloadCount = downloadCount;
+    }
+
     public UUID getId() {
         return id;
     }

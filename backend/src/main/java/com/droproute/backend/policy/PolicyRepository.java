@@ -9,4 +9,6 @@ public interface PolicyRepository extends JpaRepository<Policy, UUID> {
     List<Policy> findAllByRoute(Route route);
 
     List<Policy> findAllByRouteId(UUID routeId);
+
+    boolean existsByRouteIdAndPolicyType(UUID routeId, PolicyType policyType);
 }

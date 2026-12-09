@@ -4,23 +4,31 @@ import com.droproute.backend.auth.User;
 import com.droproute.backend.file.File;
 import com.droproute.backend.file.FileService;
 import org.springframework.stereotype.Service;
-
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
+import com.droproute.backend.event.EventType;
+import com.droproute.backend.event.RouteEventService;
+import com.droproute.backend.policy.Policy;
+import com.droproute.backend.policy.PolicyRepository;
+import com.droproute.backend.policy.PolicyType;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class RouteService {
     private final RouteRepository routeRepository;
     private final FileService fileService;
-
+    private final RouteEventService routeEventService;
     private final SecureRandom secureRandom = new SecureRandom();
+    private final PolicyRepository policyRepository;
 
-    public RouteService(RouteRepository routeRepository, FileService fileService){
+    public RouteService(RouteRepository routeRepository, FileService fileService,RouteEventService routeEventService,PolicyRepository policyRepository){
         this.routeRepository = routeRepository;
         this.fileService = fileService;
+        this.routeEventService = routeEventService;
+        this.policyRepository = policyRepository;
     }
 
     public Route createRoute(
@@ -69,8 +77,7 @@ public class RouteService {
 
         Route route = routeRepository.findBySecureToken(token)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Route not found")
-                );
+                        new IllegalArgumentException("Route not found"));
 
         if (route.getStatus() != RouteStatus.ACTIVE) {
             throw new IllegalArgumentException("Route is not active");
@@ -81,6 +88,13 @@ public class RouteService {
 
             route.setStatus(RouteStatus.EXPIRED);
             routeRepository.save(route);
+
+            routeEventService.logEvent(
+                    route,
+                    EventType.ROUTE_EXPIRED,
+                    null,
+                    null
+            );
 
             throw new IllegalArgumentException("Route has expired");
         }
@@ -97,7 +111,13 @@ public class RouteService {
                 orElseThrow(() -> new IllegalArgumentException("Route not found"));
     }
 
-    public Route updateRoute(UUID routeId, UUID ownerId, LocalDateTime expiresAt) {
+
+    @Transactional
+    public Route updateRoute(
+            UUID routeId,
+            UUID ownerId,
+            LocalDateTime expiresAt
+    ) {
 
         Route route = getRouteById(routeId, ownerId);
 
@@ -107,13 +127,42 @@ public class RouteService {
             );
         }
 
-        if (expiresAt != null && !expiresAt.isAfter(LocalDateTime.now())) {
+        if (expiresAt != null &&
+                !expiresAt.isAfter(LocalDateTime.now())) {
             throw new IllegalArgumentException(
                     "Expiration date must be in the future"
             );
         }
 
         route.setExpiresAt(expiresAt);
+
+        Policy expiryPolicy = policyRepository
+                .findAllByRouteId(routeId)
+                .stream()
+                .filter(policy ->
+                        policy.getPolicyType() == PolicyType.EXPIRY_DATE)
+                .findFirst()
+                .orElse(null);
+
+        if (expiresAt == null) {
+
+            // Remove the expiry policy when expiry is cleared.
+            if (expiryPolicy != null) {
+                policyRepository.delete(expiryPolicy);
+            }
+
+        } else {
+
+            if (expiryPolicy == null) {
+                expiryPolicy = new Policy();
+                expiryPolicy.setRoute(route);
+                expiryPolicy.setPolicyType(PolicyType.EXPIRY_DATE);
+                expiryPolicy.setCreatedAt(LocalDateTime.now());
+            }
+
+            expiryPolicy.setPolicyValue(expiresAt.toString());
+            policyRepository.save(expiryPolicy);
+        }
 
         return routeRepository.save(route);
     }

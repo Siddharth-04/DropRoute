@@ -106,7 +106,7 @@ public class DeliveryController {
                             userAgent
                     );
 
-                } catch (IOException exception) {
+                } catch (IOException | RuntimeException exception) {
 
                     routeEventService.logEvent(
                             route,

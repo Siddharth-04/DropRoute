@@ -13,6 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -49,6 +50,12 @@ class RouteControllerTest {
         userId = UUID.randomUUID();
         routeId = UUID.randomUUID();
         fileId = UUID.randomUUID();
+
+        ReflectionTestUtils.setField(
+                routeController,
+                "appBaseUrl",
+                "http://localhost:8080"
+        );
 
         user = new User();
         user.setId(userId);
@@ -152,6 +159,8 @@ class RouteControllerTest {
         assertEquals(fileId, response.getBody().getFileId());
         assertEquals(route.getSecureToken(),
                 response.getBody().getSecureToken());
+        assertEquals("http://localhost:8080/d/test-secure-token",
+                response.getBody().getSecureLink());
     }
 
     @Test
@@ -169,6 +178,8 @@ class RouteControllerTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals(routeId, response.getBody().getId());
+        assertEquals("http://localhost:8080/d/test-secure-token",
+                response.getBody().getSecureLink());
 
         verify(routeService).updateRoute(routeId, userId, newExpiry);
     }

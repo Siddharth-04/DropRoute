@@ -3,6 +3,7 @@ package com.droproute.backend.route;
 import com.droproute.backend.auth.User;
 import com.droproute.backend.auth.UserRepository;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -18,16 +19,26 @@ public class RouteController {
     private final RouteService routeService;
     private final UserRepository userRepository;
 
-    public RouteController(RouteService routeService, UserRepository userRepository){
+    @Value("${app.base-url}")
+    private String appBaseUrl;
+
+    public RouteController(
+            RouteService routeService,
+            UserRepository userRepository
+    ) {
         this.routeService = routeService;
         this.userRepository = userRepository;
+    }
+
+    private String generateSecureLink(String token) {
+        return appBaseUrl.replaceAll("/+$", "") + "/d/" + token;
     }
 
     @PostMapping
     public ResponseEntity<RouteResponse> createRoute(
             @Valid @RequestBody CreateRouteRequest request,
             Authentication authentication
-    ){
+    ) {
 
         UUID userId = (UUID) authentication.getPrincipal();
 
@@ -46,7 +57,7 @@ public class RouteController {
                 route.getId(),
                 route.getFile().getId(),
                 route.getSecureToken(),
-                "http://localhost:8080/d/" + route.getSecureToken(),
+                generateSecureLink(route.getSecureToken()),
                 route.getStatus(),
                 route.getCreatedAt(),
                 route.getExpiresAt(),
@@ -71,7 +82,7 @@ public class RouteController {
                         route.getId(),
                         route.getFile().getId(),
                         route.getSecureToken(),
-                        "http://localhost:8080/d/" + route.getSecureToken(),
+                        generateSecureLink(route.getSecureToken()),
                         route.getStatus(),
                         route.getCreatedAt(),
                         route.getExpiresAt(),
@@ -96,7 +107,7 @@ public class RouteController {
                 route.getId(),
                 route.getFile().getId(),
                 route.getSecureToken(),
-                "http://localhost:8080/d/" + route.getSecureToken(),
+                generateSecureLink(route.getSecureToken()),
                 route.getStatus(),
                 route.getCreatedAt(),
                 route.getExpiresAt(),
@@ -107,7 +118,11 @@ public class RouteController {
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<RouteResponse> updateRoute(@PathVariable UUID id, @RequestBody UpdateRouteRequest request, Authentication authentication) {
+    public ResponseEntity<RouteResponse> updateRoute(
+            @PathVariable UUID id,
+            @RequestBody UpdateRouteRequest request,
+            Authentication authentication
+    ) {
 
         UUID userId = (UUID) authentication.getPrincipal();
 
@@ -121,7 +136,7 @@ public class RouteController {
                 route.getId(),
                 route.getFile().getId(),
                 route.getSecureToken(),
-                "http://localhost:8080/d/" + route.getSecureToken(),
+                generateSecureLink(route.getSecureToken()),
                 route.getStatus(),
                 route.getCreatedAt(),
                 route.getExpiresAt(),
@@ -132,7 +147,10 @@ public class RouteController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> revokeRoute(@PathVariable UUID id, Authentication authentication) {
+    public ResponseEntity<Void> revokeRoute(
+            @PathVariable UUID id,
+            Authentication authentication
+    ) {
 
         UUID userId = (UUID) authentication.getPrincipal();
 

@@ -2,7 +2,7 @@ package com.droproute.backend.file;
 
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-
+import org.springframework.context.annotation.Profile;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,6 +12,7 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 
 @Service
+@Profile("!prod")
 public class LocalFileStorageService implements FileStorageService {
 
     private final Path uploadDirectory =

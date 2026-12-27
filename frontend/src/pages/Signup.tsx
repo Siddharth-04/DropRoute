@@ -1,6 +1,6 @@
-
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import axios from 'axios'
 import {
   ArrowRight,
   Eye,
@@ -11,9 +11,12 @@ import {
   ShieldCheck,
   UserRound,
 } from 'lucide-react'
+import api from '../services/api'
 import './Auth.css'
 
 function Signup() {
+  const navigate = useNavigate()
+
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -22,6 +25,7 @@ function Signup() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [serverError, setServerError] = useState('')
 
   const [errors, setErrors] = useState({
     fullName: '',
@@ -31,7 +35,7 @@ function Signup() {
     terms: '',
   })
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     const newErrors = {
@@ -44,18 +48,22 @@ function Signup() {
 
     if (!fullName.trim()) {
       newErrors.fullName = 'Full name is required.'
+    } else if (fullName.trim().length > 100) {
+      newErrors.fullName = 'Full name cannot exceed 100 characters.'
     }
 
     if (!email.trim()) {
       newErrors.email = 'Email is required.'
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       newErrors.email = 'Please enter a valid email address.'
+    } else if (email.length > 255) {
+      newErrors.email = 'Email cannot exceed 255 characters.'
     }
 
     if (!password) {
       newErrors.password = 'Password is required.'
-    } else if (password.length < 8) {
-      newErrors.password = 'Password must contain at least 8 characters.'
+    } else if (password.length < 8 || password.length > 72) {
+      newErrors.password = 'Password must contain 8 to 72 characters.'
     }
 
     if (!confirmPassword) {
@@ -69,14 +77,52 @@ function Signup() {
     }
 
     setErrors(newErrors)
+    setServerError('')
 
     if (Object.values(newErrors).some(Boolean)) return
 
-    // Temporary UI-only submission.
-    setIsSubmitting(true)
-    window.setTimeout(() => setIsSubmitting(false), 800)
+    try {
+      setIsSubmitting(true)
 
-    console.log({ fullName, email, password })
+      await api.post('/api/v1/auth/register', {
+        fullName: fullName.trim(),
+        email: email.trim(),
+        password,
+      })
+
+      navigate('/login', {
+        state: {
+          message: 'Account created successfully. Please sign in.',
+        },
+      })
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error)) {
+        const responseData = error.response?.data as
+          | {
+              detail?: string
+              message?: string
+              error?: string
+            }
+          | undefined
+
+        const message =
+          responseData?.detail ||
+          responseData?.message ||
+          responseData?.error
+
+        setServerError(
+          typeof message === 'string'
+            ? message
+            : error.response?.status === 409
+              ? 'An account with this email already exists.'
+              : 'Unable to create your account. Please try again.'
+        )
+      } else {
+        setServerError('Something went wrong. Please try again.')
+      }
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -291,6 +337,10 @@ function Signup() {
                 <span className="auth-error">{errors.terms}</span>
               )}
             </div>
+
+            {serverError && (
+              <span className="auth-error">{serverError}</span>
+            )}
 
             <button
               type="submit"

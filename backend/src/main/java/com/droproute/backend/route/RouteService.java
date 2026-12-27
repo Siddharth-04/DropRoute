@@ -3,39 +3,47 @@ package com.droproute.backend.route;
 import com.droproute.backend.auth.User;
 import com.droproute.backend.file.File;
 import com.droproute.backend.file.FileService;
-import org.springframework.stereotype.Service;
-import java.security.SecureRandom;
-import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.List;
-import java.util.UUID;
 import com.droproute.backend.event.EventType;
 import com.droproute.backend.event.RouteEventService;
 import com.droproute.backend.policy.Policy;
 import com.droproute.backend.policy.PolicyRepository;
 import com.droproute.backend.policy.PolicyType;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.List;
+import java.util.UUID;
 
 @Service
 public class RouteService {
+
     private final RouteRepository routeRepository;
     private final FileService fileService;
     private final RouteEventService routeEventService;
     private final SecureRandom secureRandom = new SecureRandom();
     private final PolicyRepository policyRepository;
 
-    public RouteService(RouteRepository routeRepository, FileService fileService,RouteEventService routeEventService,PolicyRepository policyRepository){
+    public RouteService(
+            RouteRepository routeRepository,
+            FileService fileService,
+            RouteEventService routeEventService,
+            PolicyRepository policyRepository
+    ) {
         this.routeRepository = routeRepository;
         this.fileService = fileService;
         this.routeEventService = routeEventService;
         this.policyRepository = policyRepository;
     }
 
+    @Transactional
     public Route createRoute(
             UUID fileId,
             LocalDateTime expiresAt,
             User owner
-    ){
+    ) {
 
         File file = fileService.getFileById(fileId, owner);
 
@@ -49,7 +57,16 @@ public class RouteService {
         route.setCreatedAt(LocalDateTime.now());
         route.setExpiresAt(expiresAt);
 
-        return routeRepository.save(route);
+        Route savedRoute = routeRepository.save(route);
+
+        routeEventService.logEvent(
+                savedRoute,
+                EventType.ROUTE_CREATED,
+                null,
+                null
+        );
+
+        return savedRoute;
     }
 
     private String generateSecureToken() {
@@ -106,11 +123,11 @@ public class RouteService {
         return routeRepository.findAllByFileOwnerId(ownerId);
     }
 
-    public Route getRouteById(UUID routeId, UUID ownerID){
-        return routeRepository.findByIdAndFileOwnerId(routeId,ownerID).
-                orElseThrow(() -> new IllegalArgumentException("Route not found"));
+    public Route getRouteById(UUID routeId, UUID ownerId) {
+        return routeRepository.findByIdAndFileOwnerId(routeId, ownerId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Route not found"));
     }
-
 
     @Transactional
     public Route updateRoute(
@@ -167,6 +184,7 @@ public class RouteService {
         return routeRepository.save(route);
     }
 
+    @Transactional
     public void revokeRoute(UUID routeId, UUID ownerId) {
 
         Route route = getRouteById(routeId, ownerId);
@@ -180,6 +198,13 @@ public class RouteService {
         route.setStatus(RouteStatus.REVOKED);
         route.setRevokedAt(LocalDateTime.now());
 
-        routeRepository.save(route);
+        Route savedRoute = routeRepository.save(route);
+
+        routeEventService.logEvent(
+                savedRoute,
+                EventType.ROUTE_REVOKED,
+                null,
+                null
+        );
     }
 }

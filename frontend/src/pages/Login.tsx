@@ -1,5 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import axios from 'axios'
+import { useAuth } from '../context/AuthContext'
+
 import {
   ArrowRight,
   Eye,
@@ -9,20 +12,29 @@ import {
   Mail,
   ShieldCheck,
 } from 'lucide-react'
+import api from '../services/api'
 import './Auth.css'
 
 function Login() {
+  const navigate = useNavigate()
+  const location = useLocation()
+
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [rememberMe, setRememberMe] = useState(true)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [serverError, setServerError] = useState('')
+
+  const signupMessage = location.state?.message as string | undefined
+
   const [errors, setErrors] = useState({
     email: '',
     password: '',
   })
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { refreshUser } = useAuth();
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     const newErrors = {
@@ -41,14 +53,69 @@ function Login() {
     }
 
     setErrors(newErrors)
+    setServerError('')
 
     if (newErrors.email || newErrors.password) return
 
-    // Temporary UI-only submission.
-    setIsSubmitting(true)
-    window.setTimeout(() => setIsSubmitting(false), 800)
+    try {
+      setIsSubmitting(true)
 
-    console.log({ email, password, rememberMe })
+      const response = await api.post('/api/v1/auth/login', {
+        email: email.trim(),
+        password,
+      })
+
+      const { accessToken, tokenType } = response.data
+
+      if (!accessToken) {
+        throw new Error('Authentication token was not returned.')
+      }
+
+      const authToken = `${tokenType || 'Bearer'} ${accessToken}`
+
+      localStorage.removeItem('authToken')
+      sessionStorage.removeItem('authToken')
+      localStorage.removeItem('token')
+      sessionStorage.removeItem('token')
+
+      if (rememberMe) {
+        localStorage.setItem('authToken', authToken)
+      } else {
+        sessionStorage.setItem('authToken', authToken)
+      }
+
+      await refreshUser()
+
+    navigate('/dashboard', { replace: true })
+    
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error)) {
+        const responseData = error.response?.data as
+          | {
+              detail?: string
+              message?: string
+              error?: string
+            }
+          | undefined
+
+        const message =
+          responseData?.detail ||
+          responseData?.message ||
+          responseData?.error
+
+        setServerError(
+          typeof message === 'string'
+            ? message
+            : error.response?.status === 401
+              ? 'Invalid email or password.'
+              : 'Unable to sign in. Please try again.'
+        )
+      } else {
+        setServerError('Something went wrong. Please try again.')
+      }
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -119,6 +186,12 @@ function Login() {
             <p>Enter your details to access your workspace.</p>
           </div>
 
+          {signupMessage && (
+            <p className="auth-success" role="status">
+              {signupMessage}
+            </p>
+          )}
+
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
             <div className="auth-field">
               <label htmlFor="email">Email address</label>
@@ -136,7 +209,9 @@ function Login() {
                   autoComplete="email"
                 />
               </div>
-              {errors.email && <span className="auth-error">{errors.email}</span>}
+              {errors.email && (
+                <span className="auth-error">{errors.email}</span>
+              )}
             </div>
 
             <div className="auth-field">
@@ -182,6 +257,12 @@ function Login() {
               />
               <span>Remember me</span>
             </label>
+
+            {serverError && (
+              <span className="auth-error" role="alert">
+                {serverError}
+              </span>
+            )}
 
             <button
               type="submit"

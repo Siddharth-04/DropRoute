@@ -13,6 +13,7 @@ public class RouteResponse {
     private LocalDateTime createdAt;
     private LocalDateTime expiresAt;
     private LocalDateTime revokedAt;
+    private int downloadCount;
 
     public RouteResponse(
             UUID id,
@@ -22,7 +23,8 @@ public class RouteResponse {
             RouteStatus status,
             LocalDateTime createdAt,
             LocalDateTime expiresAt,
-            LocalDateTime revokedAt
+            LocalDateTime revokedAt,
+            int downloadCount
     ) {
         this.id = id;
         this.fileId = fileId;
@@ -32,6 +34,7 @@ public class RouteResponse {
         this.createdAt = createdAt;
         this.expiresAt = expiresAt;
         this.revokedAt = revokedAt;
+        this.downloadCount = downloadCount;
     }
 
     public UUID getId() {
@@ -64,5 +67,9 @@ public class RouteResponse {
 
     public LocalDateTime getRevokedAt() {
         return revokedAt;
+    }
+
+    public int getDownloadCount() {
+        return downloadCount;
     }
 }

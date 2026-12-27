@@ -61,7 +61,8 @@ public class RouteController {
                 route.getStatus(),
                 route.getCreatedAt(),
                 route.getExpiresAt(),
-                route.getRevokedAt()
+                route.getRevokedAt(),
+                route.getDownloadCount()
         );
 
         return ResponseEntity
@@ -86,7 +87,8 @@ public class RouteController {
                         route.getStatus(),
                         route.getCreatedAt(),
                         route.getExpiresAt(),
-                        route.getRevokedAt()
+                        route.getRevokedAt(),
+                        route.getDownloadCount()
                 ))
                 .toList();
 
@@ -111,7 +113,8 @@ public class RouteController {
                 route.getStatus(),
                 route.getCreatedAt(),
                 route.getExpiresAt(),
-                route.getRevokedAt()
+                route.getRevokedAt(),
+                route.getDownloadCount()
         );
 
         return ResponseEntity.ok(response);
@@ -140,7 +143,8 @@ public class RouteController {
                 route.getStatus(),
                 route.getCreatedAt(),
                 route.getExpiresAt(),
-                route.getRevokedAt()
+                route.getRevokedAt(),
+                route.getDownloadCount()
         );
 
         return ResponseEntity.ok(response);

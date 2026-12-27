@@ -6,6 +6,12 @@ import java.util.List;
 import java.util.UUID;
 
 public interface FileRepository extends JpaRepository<File, UUID> {
+
     List<File> findAllByOwner(User owner);
+
     List<File> findAllByOwnerId(UUID ownerId);
+
+    long countByOwnerId(UUID ownerId);
+
+    List<File> findTop5ByOwnerIdOrderByCreatedAtDesc(UUID ownerId);
 }

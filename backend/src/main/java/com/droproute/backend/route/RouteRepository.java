@@ -23,4 +23,13 @@ public interface RouteRepository extends JpaRepository<Route, UUID> {
     Optional<Route> findByIdForUpdate(
             @Param("routeId") UUID routeId
     );
+
+    long countByFileOwnerId(UUID ownerId);
+
+    long countByFileOwnerIdAndStatus(UUID ownerId, RouteStatus status);
+
+    List<Route> findTop5ByFileOwnerIdAndStatusOrderByCreatedAtDesc(
+            UUID ownerId,
+            RouteStatus status
+    );
 }

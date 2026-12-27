@@ -238,7 +238,7 @@
 .dashboard-main {
   width: calc(100% - 255px);
   min-height: 100vh;
-  margin-left: 0;
+  margin-left: 255px;
 }
 
 .dashboard-topbar {

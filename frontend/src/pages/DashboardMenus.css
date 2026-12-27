@@ -15,8 +15,7 @@
   cursor: default;
 }
 
-.dashboard-topbar,
-.dashboard-sidebar {
+.dashboard-topbar{
   position: relative;
   z-index: 81;
 }

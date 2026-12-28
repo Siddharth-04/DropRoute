@@ -67,4 +67,23 @@ public class PolicyController {
                 policy.getCreatedAt()
         );
     }
+
+    @PutMapping("/{policyId}")
+    public ResponseEntity<PolicyResponse> updatePolicy(
+            @PathVariable UUID routeId,
+            @PathVariable UUID policyId,
+            @Valid @RequestBody CreatePolicyRequest request,
+            Authentication authentication
+    ) {
+        UUID userId = (UUID) authentication.getPrincipal();
+
+        Policy policy = policyService.updatePolicy(
+                routeId,
+                policyId,
+                userId,
+                request.getPolicyValue()
+        );
+
+        return ResponseEntity.ok(toResponse(policy));
+    }
 }

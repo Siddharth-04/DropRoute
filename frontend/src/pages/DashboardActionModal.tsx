@@ -172,7 +172,7 @@ function DashboardActionModal({ mode, onClose, onSuccess }: DashboardActionModal
         expiresAt: expiresAt ? `${expiresAt}:00` : null,
       })
 
-      setCreatedRouteLink(response.data.secureLink)
+      setCreatedRouteLink(`${window.location.origin}/d/${response.data.secureToken}`)
       setSuccessMessage('Your secure delivery route was created successfully.')
       onSuccess()
     } catch (requestError: unknown) {

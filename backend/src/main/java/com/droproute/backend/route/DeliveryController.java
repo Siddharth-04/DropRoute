@@ -1,4 +1,3 @@
-
 package com.droproute.backend.route;
 
 import com.droproute.backend.event.EventType;
@@ -13,9 +12,13 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
-
+import com.droproute.backend.policy.Policy;
+import com.droproute.backend.policy.PolicyRepository;
+import com.droproute.backend.policy.PolicyType;
+import java.util.List;
 import java.io.IOException;
 import java.io.InputStream;
+import org.springframework.http.ContentDisposition;
 
 @RestController
 public class DeliveryController {
@@ -25,29 +28,57 @@ public class DeliveryController {
     private final PolicyEnforcementService policyEnforcementService;
     private final DownloadLimitService downloadLimitService;
     private final RouteEventService routeEventService;
+    private final PolicyRepository policyRepository;
 
     public DeliveryController(
             RouteService routeService,
             FileStorageService fileStorageService,
             PolicyEnforcementService policyEnforcementService,
             DownloadLimitService downloadLimitService,
-            RouteEventService routeEventService
+            RouteEventService routeEventService, PolicyRepository policyRepository
     ) {
         this.routeService = routeService;
         this.fileStorageService = fileStorageService;
         this.policyEnforcementService = policyEnforcementService;
         this.downloadLimitService = downloadLimitService;
         this.routeEventService = routeEventService;
+        this.policyRepository = policyRepository;
     }
 
     @GetMapping("/d/{token}")
-    public ResponseEntity<StreamingResponseBody> downloadFile(
-            @PathVariable String token,
-            HttpServletRequest request
-    ) {
+    public ResponseEntity<DeliveryPreviewResponse> previewFile(@PathVariable String token){
         Route route = routeService.getActiveRouteByToken(token);
 
-        return processDownload(route, null, null, request);
+        List<Policy> policies =
+                policyRepository.findAllByRouteId(route.getId());
+
+        boolean passwordRequired = policies.stream()
+                .anyMatch(policy ->
+                        policy.getPolicyType() == PolicyType.PASSWORD);
+
+        boolean emailRequired = policies.stream()
+                .anyMatch(policy ->
+                        policy.getPolicyType() == PolicyType.EMAIL_RESTRICTION);
+        Integer downloadLimit = policies.stream()
+                .filter(policy ->
+                        policy.getPolicyType() == PolicyType.DOWNLOAD_LIMIT)
+                .map(policy -> Integer.valueOf(policy.getPolicyValue()))
+                .findFirst()
+                .orElse(null);
+
+        DeliveryPreviewResponse response = new DeliveryPreviewResponse(
+                route.getFile().getId(),
+                route.getFile().getOriginalName(),
+                route.getFile().getSize(),
+                route.getFile().getContentType(),
+                route.getExpiresAt(),
+                passwordRequired,
+                emailRequired,
+                route.getDownloadCount(),
+                downloadLimit
+        );
+
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/d/{token}/download")
@@ -87,11 +118,11 @@ public class DeliveryController {
                     route, password, email
             );
 
-            downloadLimitService.reserveDownload(route.getId());
-
             Resource resource = fileStorageService.load(
                     route.getFile().getStoragePath()
             );
+
+            downloadLimitService.reserveDownload(route.getId());
 
             StreamingResponseBody responseBody = outputStream -> {
                 try (InputStream inputStream = resource.getInputStream()) {
@@ -127,9 +158,10 @@ public class DeliveryController {
                     )
                     .header(
                             HttpHeaders.CONTENT_DISPOSITION,
-                            "attachment; filename=\"" +
-                                    route.getFile().getOriginalName() +
-                                    "\""
+                            ContentDisposition.attachment()
+                                    .filename(route.getFile().getOriginalName())
+                                    .build()
+                                    .toString()
                     )
                     .body(responseBody);
 

@@ -13,18 +13,21 @@ import {
   Zap,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import './App.css'
 
 function LandingPage() {
+  const { isAuthenticated, isLoading } = useAuth()
+
   return (
     <main>
       <nav className="navbar">
-        <a href="#" className="brand">
+        <Link to="/" className="brand">
           <span className="brand-icon">
             <Link2 size={21} />
           </span>
           <span>Drop<span>Route</span></span>
-        </a>
+        </Link>
 
         <div className="nav-links">
           <a href="#features">Features</a>
@@ -33,13 +36,23 @@ function LandingPage() {
         </div>
 
         <div className="nav-actions">
-          <Link to="/login" className="login-link">
-            Log in
-          </Link>
+          {!isLoading && (
+            isAuthenticated ? (
+              <Link to="/dashboard" className="nav-cta">
+                Go to Dashboard <ArrowUpRight size={16} />
+              </Link>
+            ) : (
+              <>
+                <Link to="/login" className="login-link">
+                  Log in
+                </Link>
 
-          <Link to="/signup" className="nav-cta">
-            Get started <ArrowUpRight size={16} />
-          </Link>
+                <Link to="/signup" className="nav-cta">
+                  Get started <ArrowUpRight size={16} />
+                </Link>
+              </>
+            )
+          )}
         </div>
       </nav>
 
@@ -85,9 +98,15 @@ function LandingPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.3 }}
           >
-            <Link to="/signup" className="primary-button">
-              Start delivering <ArrowRight size={17} />
-            </Link>
+            {isAuthenticated ? (
+              <Link to="/dashboard" className="primary-button">
+                Go to Dashboard <ArrowRight size={17} />
+              </Link>
+            ) : (
+              <Link to="/signup" className="primary-button">
+                Start delivering <ArrowRight size={17} />
+              </Link>
+            )}
 
             <a href="#how-it-works" className="secondary-button">
               Explore how it works
@@ -313,16 +332,16 @@ function LandingPage() {
       </section>
 
       <footer id="security">
-        <a href="#" className="brand">
+        <Link to="/" className="brand">
           <span className="brand-icon">
             <Link2 size={19} />
           </span>
           <span>Drop<span>Route</span></span>
-        </a>
+        </Link>
 
         <p>Deliver files. Keep control.</p>
 
-        <span>© 2026 DropRoute</span>
+        <span>© 2026 DropRoute. All rights reserved.</span>
       </footer>
     </main>
   )

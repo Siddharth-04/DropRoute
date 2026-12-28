@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import com.droproute.backend.route.RouteStatus;
 
 @Service
 public class PolicyService {
@@ -151,5 +152,36 @@ public class PolicyService {
                         "Unsupported policy type"
                 );
         }
+    }
+
+    @Transactional
+    public Policy updatePolicy(
+            UUID routeId,
+            UUID policyId,
+            UUID ownerId,
+            String policyValue
+    ) {
+        Route route = routeService.getRouteById(routeId, ownerId);
+
+        if (route.getStatus() != RouteStatus.ACTIVE) {
+            throw new IllegalArgumentException(
+                    "Only active routes can have policies updated"
+            );
+        }
+
+        Policy policy = policyRepository
+                .findByIdAndRouteId(policyId, routeId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Policy not found")
+                );
+
+        String validatedValue = validateAndNormalize(
+                policy.getPolicyType(),
+                policyValue
+        );
+
+        policy.setPolicyValue(validatedValue);
+
+        return policyRepository.save(policy);
     }
 }

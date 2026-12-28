@@ -98,9 +98,13 @@ function Routes() {
 
   const copyLink = async (route: RouteRecord) => {
     try {
-      await navigator.clipboard.writeText(route.secureLink)
+      const publicLink = `${window.location.origin}/d/${route.secureToken}`
+
+      await navigator.clipboard.writeText(publicLink)
+
       setCopiedRouteId(route.id)
       setNotice('Secure link copied to clipboard.')
+
       window.setTimeout(() => {
         setCopiedRouteId((current) => current === route.id ? null : current)
       }, 2000)

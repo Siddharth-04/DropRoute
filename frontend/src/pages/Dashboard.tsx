@@ -358,7 +358,7 @@ function Dashboard() {
         }`}
       >
         <div className="dashboard-logo-row">
-          <Link to="/dashboard" className="dashboard-brand">
+          <Link to="/" className="dashboard-brand">
             <span className="brand-icon">
               <Link2 size={20} />
             </span>

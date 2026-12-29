@@ -140,6 +140,23 @@
   background: #f7f6ff;
 }
 
+.dashboard-upload-dropzone.is-dragging {
+  border-color: #6257ee;
+  border-style: solid;
+  background: #eeedff;
+  box-shadow: 0 0 0 3px rgba(98, 87, 238, 0.1);
+  transform: scale(1.01);
+}
+
+.dashboard-upload-dropzone.is-dragging .dashboard-upload-icon {
+  background: #dedbff;
+}
+
+.dashboard-upload-dropzone:has(input:disabled) {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .dashboard-upload-dropzone input {
   display: none;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ChangeEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ChangeEvent, type DragEvent } from 'react'
 import axios from 'axios'
 import { Check, Copy, FileUp, Link2, LoaderCircle, Upload, X } from 'lucide-react'
 import api from '../services/api'
@@ -63,6 +63,7 @@ function DashboardActionModal({ mode, onClose, onSuccess }: DashboardActionModal
   const [successMessage, setSuccessMessage] = useState('')
   const [createdRouteLink, setCreatedRouteLink] = useState('')
   const [copied, setCopied] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
 
   useEffect(() => {
     if (mode !== 'create-route') return
@@ -95,17 +96,53 @@ function DashboardActionModal({ mode, onClose, onSuccess }: DashboardActionModal
     }
   }, [mode])
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0] ?? null
-    setSelectedFile(file)
+  const handleFileSelection = (file: File | null) => {
     setError('')
     setSuccessMessage('')
 
-    if (file && file.size > MAX_FILE_SIZE) {
+    if (!file) {
+      setSelectedFile(null)
+      return
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
       setError('The selected file exceeds the 500 MB upload limit.')
       setSelectedFile(null)
-      event.target.value = ''
+      return
     }
+
+    setSelectedFile(file)
+  }
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    handleFileSelection(event.target.files?.[0] ?? null)
+  }
+
+  const handleDragOver = (event: DragEvent<HTMLLabelElement>) => {
+    event.preventDefault()
+
+    if (!isSubmitting) {
+      setIsDragging(true)
+    }
+  }
+
+  const handleDragLeave = (event: DragEvent<HTMLLabelElement>) => {
+    event.preventDefault()
+
+    // Avoid removing the highlight when moving between children.
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsDragging(false)
+    }
+  }
+
+  const handleDrop = (event: DragEvent<HTMLLabelElement>) => {
+    event.preventDefault()
+    setIsDragging(false)
+
+    if (isSubmitting) return
+
+    const file = event.dataTransfer.files?.[0] ?? null
+    handleFileSelection(file)
   }
 
   const handleUpload = async (event: FormEvent<HTMLFormElement>) => {
@@ -247,23 +284,37 @@ function DashboardActionModal({ mode, onClose, onSuccess }: DashboardActionModal
         ) : isUpload ? (
           <form onSubmit={(event) => void handleUpload(event)} className="dashboard-action-form">
             <label className="dashboard-action-field-label" htmlFor="droproute-file-input">Choose file</label>
-            <label className={`dashboard-upload-dropzone ${selectedFile ? 'has-file' : ''}`} htmlFor="droproute-file-input">
+            <label
+              className={`dashboard-upload-dropzone ${selectedFile ? 'has-file' : ''} ${isDragging ? 'is-dragging' : ''}`}
+              htmlFor="droproute-file-input"
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+            >
               <input
                 id="droproute-file-input"
                 type="file"
                 onChange={handleFileChange}
                 disabled={isSubmitting}
               />
-              <span className="dashboard-upload-icon"><Upload size={23} /></span>
+
+              <span className="dashboard-upload-icon">
+                <Upload size={23} />
+              </span>
+
               {selectedFile ? (
                 <>
                   <strong>{selectedFile.name}</strong>
-                  <small>{formatBytes(selectedFile.size)} · Click to choose a different file</small>
+                  <small>
+                    {formatBytes(selectedFile.size)} · Click or drop another file to replace
+                  </small>
                 </>
               ) : (
                 <>
-                  <strong>Click to browse files</strong>
-                  <small>Select a file from your device · Maximum size 500 MB</small>
+                  <strong>
+                    {isDragging ? 'Drop your file here' : 'Drag and drop your file here'}
+                  </strong>
+                  <small>Or click to browse files · Maximum size 500 MB</small>
                 </>
               )}
             </label>

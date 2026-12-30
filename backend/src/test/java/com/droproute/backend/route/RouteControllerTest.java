@@ -1,4 +1,3 @@
-
 package com.droproute.backend.route;
 
 import com.droproute.backend.auth.User;
@@ -78,13 +77,25 @@ class RouteControllerTest {
 
     @Test
     void createRoute_shouldReturnCreatedResponse() {
+
         CreateRouteRequest request = new CreateRouteRequest();
         request.setFileId(fileId);
         request.setExpiresAt(route.getExpiresAt());
+        request.setPassword("SecurePass123");
+        request.setEmail("user@gmail.com");
+        request.setDownloadLimit(5);
 
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
-        when(routeService.createRoute(fileId, request.getExpiresAt(), user))
-                .thenReturn(route);
+        when(userRepository.findById(userId))
+                .thenReturn(Optional.of(user));
+
+        when(routeService.createRoute(
+                fileId,
+                request.getExpiresAt(),
+                request.getPassword(),
+                request.getEmail(),
+                request.getDownloadLimit(),
+                user
+        )).thenReturn(route);
 
         ResponseEntity<RouteResponse> response =
                 routeController.createRoute(request, authentication);
@@ -93,30 +104,46 @@ class RouteControllerTest {
         assertNotNull(response.getBody());
         assertEquals(routeId, response.getBody().getId());
         assertEquals(fileId, response.getBody().getFileId());
-        assertEquals("test-secure-token",
-                response.getBody().getSecureToken());
-        assertEquals("http://localhost:8080/d/test-secure-token",
-                response.getBody().getSecureLink());
+        assertEquals(
+                "test-secure-token",
+                response.getBody().getSecureToken()
+        );
+        assertEquals(
+                "http://localhost:8080/d/test-secure-token",
+                response.getBody().getSecureLink()
+        );
         assertEquals(RouteStatus.ACTIVE, response.getBody().getStatus());
 
-        verify(routeService).createRoute(fileId, request.getExpiresAt(), user);
+        verify(routeService).createRoute(
+                fileId,
+                request.getExpiresAt(),
+                "SecurePass123",
+                "user@gmail.com",
+                5,
+                user
+        );
     }
 
     @Test
     void createRoute_shouldThrowWhenUserNotFound() {
+
         CreateRouteRequest request = new CreateRouteRequest();
         request.setFileId(fileId);
 
-        when(userRepository.findById(userId)).thenReturn(Optional.empty());
+        when(userRepository.findById(userId))
+                .thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class,
-                () -> routeController.createRoute(request, authentication));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> routeController.createRoute(request, authentication)
+        );
 
         verifyNoInteractions(routeService);
     }
 
     @Test
     void getMyRoutes_shouldReturnRouteResponses() {
+
         when(routeService.getRoutesByOwnerId(userId))
                 .thenReturn(List.of(route));
 
@@ -128,12 +155,15 @@ class RouteControllerTest {
         assertEquals(1, response.getBody().size());
         assertEquals(routeId, response.getBody().get(0).getId());
         assertEquals(fileId, response.getBody().get(0).getFileId());
-        assertEquals("http://localhost:8080/d/test-secure-token",
-                response.getBody().get(0).getSecureLink());
+        assertEquals(
+                "http://localhost:8080/d/test-secure-token",
+                response.getBody().get(0).getSecureLink()
+        );
     }
 
     @Test
     void getMyRoutes_shouldReturnEmptyListWhenNoRoutesExist() {
+
         when(routeService.getRoutesByOwnerId(userId))
                 .thenReturn(List.of());
 
@@ -147,6 +177,7 @@ class RouteControllerTest {
 
     @Test
     void getRouteById_shouldReturnRouteResponse() {
+
         when(routeService.getRouteById(routeId, userId))
                 .thenReturn(route);
 
@@ -157,14 +188,19 @@ class RouteControllerTest {
         assertNotNull(response.getBody());
         assertEquals(routeId, response.getBody().getId());
         assertEquals(fileId, response.getBody().getFileId());
-        assertEquals(route.getSecureToken(),
-                response.getBody().getSecureToken());
-        assertEquals("http://localhost:8080/d/test-secure-token",
-                response.getBody().getSecureLink());
+        assertEquals(
+                route.getSecureToken(),
+                response.getBody().getSecureToken()
+        );
+        assertEquals(
+                "http://localhost:8080/d/test-secure-token",
+                response.getBody().getSecureLink()
+        );
     }
 
     @Test
     void updateRoute_shouldReturnUpdatedRouteResponse() {
+
         UpdateRouteRequest request = new UpdateRouteRequest();
         LocalDateTime newExpiry = LocalDateTime.now().plusDays(5);
         request.setExpiresAt(newExpiry);
@@ -173,23 +209,31 @@ class RouteControllerTest {
                 .thenReturn(route);
 
         ResponseEntity<RouteResponse> response =
-                routeController.updateRoute(routeId, request, authentication);
+                routeController.updateRoute(
+                        routeId,
+                        request,
+                        authentication
+                );
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals(routeId, response.getBody().getId());
-        assertEquals("http://localhost:8080/d/test-secure-token",
-                response.getBody().getSecureLink());
+        assertEquals(
+                "http://localhost:8080/d/test-secure-token",
+                response.getBody().getSecureLink()
+        );
 
         verify(routeService).updateRoute(routeId, userId, newExpiry);
     }
 
     @Test
     void revokeRoute_shouldReturnNoContent() {
+
         ResponseEntity<Void> response =
                 routeController.revokeRoute(routeId, authentication);
 
         assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
+
         verify(routeService).revokeRoute(routeId, userId);
     }
 }

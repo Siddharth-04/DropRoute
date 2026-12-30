@@ -50,6 +50,9 @@ public class RouteController {
         Route route = routeService.createRoute(
                 request.getFileId(),
                 request.getExpiresAt(),
+                request.getPassword(),
+                request.getEmail(),
+                request.getDownloadLimit(),
                 user
         );
 

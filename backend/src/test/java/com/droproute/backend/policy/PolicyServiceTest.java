@@ -2,7 +2,6 @@ package com.droproute.backend.policy;
 
 import com.droproute.backend.route.Route;
 import com.droproute.backend.route.RouteRepository;
-import com.droproute.backend.route.RouteService;
 import com.droproute.backend.route.RouteStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -22,9 +22,6 @@ class PolicyServiceTest {
 
     @Mock
     private PolicyRepository policyRepository;
-
-    @Mock
-    private RouteService routeService;
 
     @Mock
     private RouteRepository routeRepository;
@@ -48,8 +45,8 @@ class PolicyServiceTest {
         route.setId(routeId);
         route.setStatus(RouteStatus.ACTIVE);
 
-        when(routeService.getRouteById(routeId, ownerId))
-                .thenReturn(route);
+        when(routeRepository.findByIdAndFileOwnerId(routeId, ownerId))
+                .thenReturn(Optional.of(route));
     }
 
     @Test
@@ -141,6 +138,7 @@ class PolicyServiceTest {
     void createPolicy_shouldCreatePasswordPolicyWithHashedValue() {
         when(passwordEncoder.encode("DropRoute@123"))
                 .thenReturn("hashed-password");
+
         when(policyRepository.save(any(Policy.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 

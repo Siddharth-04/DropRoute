@@ -604,7 +604,26 @@ function Dashboard() {
           {activeNav === 'My Files' ? (
             <MyFiles />
           ) : activeNav === 'Routes' ? (
-            <Routes />
+            <>
+              <section className="dashboard-panel" style={{
+                marginBottom: 20, padding: '18px 22px', display: 'flex',
+                alignItems: 'center', justifyContent: 'space-between', gap: 16,
+                flexWrap: 'wrap',
+              }}>
+                <div>
+                  <h3 style={{ margin: 0 }}>Manage your delivery routes</h3>
+                  <p style={{ margin: '6px 0 0' }}>
+                    Create secure links and control how recipients access your files.
+                  </p>
+                </div>
+                <button className="dashboard-upload-button" type="button"
+                  onClick={() => setActionMode('create-route')}>
+                  <Plus size={18} />
+                  Create route
+                </button>
+              </section>
+              <Routes key={summaryRefreshKey} />
+            </>
           ) : activeNav === 'Activity' ? (
             <ActivityPage />
           ) : activeNav === 'Settings' ? (

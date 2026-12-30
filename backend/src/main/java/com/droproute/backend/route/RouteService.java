@@ -7,10 +7,10 @@ import com.droproute.backend.event.EventType;
 import com.droproute.backend.event.RouteEventService;
 import com.droproute.backend.policy.Policy;
 import com.droproute.backend.policy.PolicyRepository;
+import com.droproute.backend.policy.PolicyService;
 import com.droproute.backend.policy.PolicyType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Base64;
@@ -25,27 +25,40 @@ public class RouteService {
     private final RouteEventService routeEventService;
     private final SecureRandom secureRandom = new SecureRandom();
     private final PolicyRepository policyRepository;
+    private final PolicyService policyService;
 
     public RouteService(
             RouteRepository routeRepository,
             FileService fileService,
             RouteEventService routeEventService,
-            PolicyRepository policyRepository
+            PolicyRepository policyRepository,
+            PolicyService policyService
     ) {
         this.routeRepository = routeRepository;
         this.fileService = fileService;
         this.routeEventService = routeEventService;
         this.policyRepository = policyRepository;
+        this.policyService = policyService;
     }
 
     @Transactional
     public Route createRoute(
             UUID fileId,
             LocalDateTime expiresAt,
+            String password,
+            String email,
+            Integer downloadLimit,
             User owner
     ) {
 
         File file = fileService.getFileById(fileId, owner);
+
+        if (expiresAt != null &&
+                !expiresAt.isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException(
+                    "Expiration date must be in the future"
+            );
+        }
 
         String secureToken = generateSecureToken();
 
@@ -58,6 +71,42 @@ public class RouteService {
         route.setExpiresAt(expiresAt);
 
         Route savedRoute = routeRepository.save(route);
+
+        if (expiresAt != null) {
+            policyService.createPolicy(
+                    savedRoute.getId(),
+                    owner.getId(),
+                    PolicyType.EXPIRY_DATE,
+                    expiresAt.toString()
+            );
+        }
+
+        if (password != null) {
+            policyService.createPolicy(
+                    savedRoute.getId(),
+                    owner.getId(),
+                    PolicyType.PASSWORD,
+                    password
+            );
+        }
+
+        if (email != null) {
+            policyService.createPolicy(
+                    savedRoute.getId(),
+                    owner.getId(),
+                    PolicyType.EMAIL_RESTRICTION,
+                    email
+            );
+        }
+
+        if (downloadLimit != null) {
+            policyService.createPolicy(
+                    savedRoute.getId(),
+                    owner.getId(),
+                    PolicyType.DOWNLOAD_LIMIT,
+                    String.valueOf(downloadLimit)
+            );
+        }
 
         routeEventService.logEvent(
                 savedRoute,
@@ -163,7 +212,6 @@ public class RouteService {
 
         if (expiresAt == null) {
 
-            // Remove the expiry policy when expiry is cleared.
             if (expiryPolicy != null) {
                 policyRepository.delete(expiryPolicy);
             }

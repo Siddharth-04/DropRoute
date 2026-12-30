@@ -301,3 +301,210 @@
     min-width: 850px;
   }
 }
+
+/* Edit route settings */
+
+.route-actions .route-action-button {
+  flex: 0 0 31px;
+}
+
+.routes-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(18, 27, 45, .48);
+  backdrop-filter: blur(3px);
+}
+
+.routes-edit-modal {
+  width: min(100%, 540px);
+  max-height: min(90vh, 760px);
+  overflow-y: auto;
+  border: 1px solid #e7eaf1;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(20, 30, 55, .2);
+}
+
+.routes-edit-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 21px 24px;
+  border-bottom: 1px solid #edf0f5;
+  background: #fff;
+}
+
+.routes-edit-header h3 {
+  margin: 0 0 6px;
+  color: #17243b;
+  font-size: 19px;
+}
+
+.routes-edit-header p {
+  margin: 0;
+  color: #8390a5;
+  font-size: 12px;
+}
+
+.routes-modal-close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #e7eaf1;
+  border-radius: 9px;
+  color: #69758a;
+  background: #fff;
+  cursor: pointer;
+}
+
+.routes-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  padding: 22px 24px 24px;
+}
+
+.routes-edit-help {
+  margin: 0;
+  color: #758198;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.routes-edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #25334c;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.routes-edit-field span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.routes-edit-field small {
+  color: #8792a7;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.routes-edit-field input {
+  width: 100%;
+  min-height: 43px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #dfe5ef;
+  border-radius: 9px;
+  outline: none;
+  color: #17243b;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+
+.routes-edit-field input:focus {
+  border-color: #8d84fa;
+  box-shadow: 0 0 0 3px rgba(101, 88, 245, .1);
+}
+
+.routes-edit-field input:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.routes-edit-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 5px;
+}
+
+.routes-edit-cancel,
+.routes-edit-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.routes-edit-cancel {
+  border: 1px solid #e2e7f0;
+  color: #59667c;
+  background: #fff;
+}
+
+.routes-edit-save {
+  border: 1px solid #6256ee;
+  color: #fff;
+  background: #6256ee;
+}
+
+.routes-edit-cancel:disabled,
+.routes-edit-save:disabled,
+.routes-modal-close:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.routes-edit-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.routes-policy-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 0;
+  color: #758198;
+  font-size: 13px;
+}
+
+@media (max-width: 560px) {
+  .routes-modal-backdrop {
+    align-items: end;
+    padding: 10px;
+  }
+
+  .routes-edit-modal {
+    max-height: 92vh;
+    border-radius: 15px;
+  }
+
+  .routes-edit-header,
+  .routes-edit-form {
+    padding-left: 17px;
+    padding-right: 17px;
+  }
+
+  .routes-edit-footer {
+    flex-direction: column-reverse;
+  }
+
+  .routes-edit-cancel,
+  .routes-edit-save {
+    width: 100%;
+  }
+}

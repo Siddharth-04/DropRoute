@@ -1,33 +1,30 @@
 package com.droproute.backend.policy;
 
 import com.droproute.backend.route.Route;
-import com.droproute.backend.route.RouteService;
 import com.droproute.backend.route.RouteRepository;
+import com.droproute.backend.route.RouteStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import com.droproute.backend.route.RouteStatus;
 
 @Service
 public class PolicyService {
 
     private final PolicyRepository policyRepository;
-    private final RouteService routeService;
     private final RouteRepository routeRepository;
     private final PasswordEncoder passwordEncoder;
 
     public PolicyService(
             PolicyRepository policyRepository,
-            RouteService routeService,
             RouteRepository routeRepository,
             PasswordEncoder passwordEncoder
     ) {
         this.policyRepository = policyRepository;
-        this.routeService = routeService;
         this.routeRepository = routeRepository;
         this.passwordEncoder = passwordEncoder;
     }
@@ -39,10 +36,12 @@ public class PolicyService {
             PolicyType policyType,
             String policyValue
     ) {
-        Route route = routeService.getRouteById(routeId, ownerId);
+        Route route = routeRepository.findByIdAndFileOwnerId(routeId, ownerId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Route not found")
+                );
 
-        if (route.getStatus() !=
-                com.droproute.backend.route.RouteStatus.ACTIVE) {
+        if (route.getStatus() != RouteStatus.ACTIVE) {
             throw new IllegalArgumentException(
                     "Policies can only be added to active routes"
             );
@@ -66,9 +65,7 @@ public class PolicyService {
         policy.setCreatedAt(LocalDateTime.now());
 
         if (policyType == PolicyType.EXPIRY_DATE) {
-            route.setExpiresAt(
-                    LocalDateTime.parse(validatedValue)
-            );
+            route.setExpiresAt(LocalDateTime.parse(validatedValue));
             routeRepository.save(route);
         }
 
@@ -79,7 +76,11 @@ public class PolicyService {
             UUID routeId,
             UUID ownerId
     ) {
-        routeService.getRouteById(routeId, ownerId);
+        routeRepository.findByIdAndFileOwnerId(routeId, ownerId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Route not found")
+                );
+
         return policyRepository.findAllByRouteId(routeId);
     }
 
@@ -97,6 +98,7 @@ public class PolicyService {
 
             case EXPIRY_DATE:
                 LocalDateTime expiry;
+
                 try {
                     expiry = LocalDateTime.parse(policyValue);
                 } catch (Exception exception) {
@@ -116,12 +118,15 @@ public class PolicyService {
             case DOWNLOAD_LIMIT:
                 try {
                     int limit = Integer.parseInt(policyValue);
+
                     if (limit <= 0) {
                         throw new IllegalArgumentException(
                                 "Download limit must be positive"
                         );
                     }
+
                     return String.valueOf(limit);
+
                 } catch (NumberFormatException exception) {
                     throw new IllegalArgumentException(
                             "Download limit must be a valid integer"
@@ -134,10 +139,12 @@ public class PolicyService {
                             "Password must contain at least 8 characters"
                     );
                 }
+
                 return passwordEncoder.encode(policyValue);
 
             case EMAIL_RESTRICTION:
                 String email = policyValue.trim();
+
                 if (!Pattern.matches(
                         "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$",
                         email)) {
@@ -145,6 +152,7 @@ public class PolicyService {
                             "Invalid email address"
                     );
                 }
+
                 return email.toLowerCase();
 
             default:
@@ -161,7 +169,10 @@ public class PolicyService {
             UUID ownerId,
             String policyValue
     ) {
-        Route route = routeService.getRouteById(routeId, ownerId);
+        Route route = routeRepository.findByIdAndFileOwnerId(routeId, ownerId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Route not found")
+                );
 
         if (route.getStatus() != RouteStatus.ACTIVE) {
             throw new IllegalArgumentException(
@@ -181,6 +192,11 @@ public class PolicyService {
         );
 
         policy.setPolicyValue(validatedValue);
+
+        if (policy.getPolicyType() == PolicyType.EXPIRY_DATE) {
+            route.setExpiresAt(LocalDateTime.parse(validatedValue));
+            routeRepository.save(route);
+        }
 
         return policyRepository.save(policy);
     }

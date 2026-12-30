@@ -1,5 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, Copy, Link2, RefreshCw, Search, ShieldCheck, XCircle } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import {
+  Check,
+  Copy,
+  Link2,
+  Pencil,
+  RefreshCw,
+  Save,
+  Search,
+  ShieldCheck,
+  X,
+  XCircle,
+} from 'lucide-react'
 import api from '../services/api'
 import './Routes.css'
 
@@ -20,7 +31,31 @@ interface FileRecord {
   originalName: string
 }
 
+type PolicyType = 'EXPIRY_DATE' | 'PASSWORD' | 'EMAIL_RESTRICTION' | 'DOWNLOAD_LIMIT'
+
+interface PolicyRecord {
+  id: string
+  routeId: string
+  policyType: PolicyType
+  policyValue: string | null
+  createdAt: string
+}
+
+interface PolicyForm {
+  expiresAt: string
+  password: string
+  email: string
+  downloadLimit: string
+}
+
 type RouteFilter = 'ALL' | 'ACTIVE' | 'EXPIRED' | 'REVOKED'
+
+const emptyPolicyForm: PolicyForm = {
+  expiresAt: '',
+  password: '',
+  email: '',
+  downloadLimit: '',
+}
 
 function formatDate(value: string | null): string {
   if (!value) return 'No expiry'
@@ -35,6 +70,13 @@ function formatDate(value: string | null): string {
   })
 }
 
+function toDateTimeLocal(value: string | null): string {
+  if (!value) return ''
+
+  // Backend LocalDateTime values are timezone-free. Keep their wall-clock value.
+  return value.slice(0, 16)
+}
+
 function Routes() {
   const [routes, setRoutes] = useState<RouteRecord[]>([])
   const [filesById, setFilesById] = useState<Record<string, string>>({})
@@ -45,6 +87,12 @@ function Routes() {
   const [notice, setNotice] = useState('')
   const [busyRouteId, setBusyRouteId] = useState<string | null>(null)
   const [copiedRouteId, setCopiedRouteId] = useState<string | null>(null)
+
+  const [editingRoute, setEditingRoute] = useState<RouteRecord | null>(null)
+  const [policyForm, setPolicyForm] = useState<PolicyForm>(emptyPolicyForm)
+  const [isLoadingPolicies, setIsLoadingPolicies] = useState(false)
+  const [isSavingPolicies, setIsSavingPolicies] = useState(false)
+  const [policyError, setPolicyError] = useState('')
 
   const fetchRoutes = useCallback(async () => {
     setIsLoading(true)
@@ -98,18 +146,148 @@ function Routes() {
 
   const copyLink = async (route: RouteRecord) => {
     try {
-      const publicLink = `${window.location.origin}/d/${route.secureToken}`
+      const secureUrl = `${window.location.origin}/d/${route.secureToken}`
 
-      await navigator.clipboard.writeText(publicLink)
+      await navigator.clipboard.writeText(secureUrl)
 
       setCopiedRouteId(route.id)
       setNotice('Secure link copied to clipboard.')
 
       window.setTimeout(() => {
-        setCopiedRouteId((current) => current === route.id ? null : current)
+        setCopiedRouteId((current) =>
+          current === route.id ? null : current
+        )
       }, 2000)
     } catch {
-      setNotice('Could not copy the link. Please copy it from the browser address field.')
+      setNotice('Could not copy the link. Please try again.')
+    }
+  }
+
+  const openEditSettings = async (route: RouteRecord) => {
+    setEditingRoute(route)
+    setPolicyForm({
+      ...emptyPolicyForm,
+      expiresAt: toDateTimeLocal(route.expiresAt),
+    })
+    setPolicyError('')
+    setNotice('')
+    setIsLoadingPolicies(true)
+
+    try {
+      const response = await api.get<PolicyRecord[]>(
+        `/api/v1/routes/${route.id}/policies`
+      )
+
+      const values = response.data.reduce<Partial<PolicyForm>>((result, policy) => {
+        switch (policy.policyType) {
+          case 'EXPIRY_DATE':
+            result.expiresAt = toDateTimeLocal(policy.policyValue)
+            break
+          case 'EMAIL_RESTRICTION':
+            result.email = policy.policyValue ?? ''
+            break
+          case 'DOWNLOAD_LIMIT':
+            result.downloadLimit = policy.policyValue ?? ''
+            break
+          // Password hashes are intentionally never returned by the backend.
+          // Leave this blank so a new password can be entered if desired.
+          case 'PASSWORD':
+            result.password = ''
+            break
+        }
+        return result
+      }, {})
+
+      setPolicyForm((current) => ({ ...current, ...values }))
+    } catch {
+      setPolicyError('Unable to load the current route settings. Please try again.')
+    } finally {
+      setIsLoadingPolicies(false)
+    }
+  }
+
+  const savePolicySettings = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!editingRoute) return
+
+    const { expiresAt, password, email, downloadLimit } = policyForm
+
+    if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
+      setPolicyError('The expiry date and time must be in the future.')
+      return
+    }
+
+    if (password && password.length < 8) {
+      setPolicyError('Password must be at least 8 characters long.')
+      return
+    }
+
+    if (email && !/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(email.trim())) {
+      setPolicyError('Please enter a valid email address.')
+      return
+    }
+
+    if (downloadLimit && (!/^\d+$/.test(downloadLimit) || Number(downloadLimit) < 1)) {
+      setPolicyError('Download limit must be a positive whole number.')
+      return
+    }
+
+    setIsSavingPolicies(true)
+    setPolicyError('')
+
+    try {
+      const policiesResponse = await api.get<PolicyRecord[]>(
+        `/api/v1/routes/${editingRoute.id}/policies`
+      )
+      const existingPolicies = new Map(
+        policiesResponse.data.map((policy) => [policy.policyType, policy])
+      )
+
+      const updates: Array<{ type: PolicyType; value: string }> = []
+
+      if (expiresAt) updates.push({ type: 'EXPIRY_DATE', value: `${expiresAt}:00` })
+      if (password) updates.push({ type: 'PASSWORD', value: password })
+      if (email.trim()) updates.push({ type: 'EMAIL_RESTRICTION', value: email.trim() })
+      if (downloadLimit) updates.push({ type: 'DOWNLOAD_LIMIT', value: downloadLimit })
+
+      for (const update of updates) {
+        const existing = existingPolicies.get(update.type)
+        const body = {
+          policyType: update.type,
+          policyValue: update.value,
+        }
+
+        if (existing) {
+          await api.put(
+            `/api/v1/routes/${editingRoute.id}/policies/${existing.id}`,
+            body
+          )
+        } else {
+          await api.post(
+            `/api/v1/routes/${editingRoute.id}/policies`,
+            body
+          )
+        }
+      }
+
+      setNotice('Route settings updated successfully.')
+      setEditingRoute(null)
+      setPolicyForm(emptyPolicyForm)
+      await fetchRoutes()
+    } catch (requestError: unknown) {
+      const message =
+        typeof requestError === 'object' &&
+        requestError !== null &&
+        'response' in requestError
+          ? (requestError as { response?: { data?: { message?: string; error?: string } } })
+              .response?.data?.message ??
+            (requestError as { response?: { data?: { error?: string } } })
+              .response?.data?.error
+          : undefined
+
+      setPolicyError(message || 'Unable to update route settings. Please try again.')
+    } finally {
+      setIsSavingPolicies(false)
     }
   }
 
@@ -252,6 +430,16 @@ function Routes() {
                         </button>
                         <button
                           type="button"
+                          className="route-action-button"
+                          onClick={() => void openEditSettings(route)}
+                          title="Edit route settings"
+                          aria-label="Edit route settings"
+                          disabled={!isActive || busyRouteId === route.id}
+                        >
+                          <Pencil size={16} />
+                        </button>
+                        <button
+                          type="button"
                           className="route-action-button revoke"
                           onClick={() => void revokeRoute(route)}
                           title="Revoke route"
@@ -278,6 +466,118 @@ function Routes() {
         <ShieldCheck size={15} />
         <span>Authorized downloads are counted when access is approved, before file streaming completes.</span>
       </div>
+
+      {editingRoute && (
+        <div className="routes-modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !isSavingPolicies) setEditingRoute(null)
+        }}>
+          <section
+            className="routes-edit-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="routes-edit-title"
+          >
+            <div className="routes-edit-header">
+              <div>
+                <h3 id="routes-edit-title">Update route settings</h3>
+                <p>{filesById[editingRoute.fileId] ?? 'Selected file'}</p>
+              </div>
+              <button
+                type="button"
+                className="routes-modal-close"
+                onClick={() => setEditingRoute(null)}
+                disabled={isSavingPolicies}
+                aria-label="Close edit settings"
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <form onSubmit={savePolicySettings} className="routes-edit-form">
+              {isLoadingPolicies ? (
+                <div className="routes-policy-loading">
+                  <RefreshCw size={18} className="routes-spin" />
+                  Loading current settings...
+                </div>
+              ) : (
+                <>
+                  <p className="routes-edit-help">
+                    Leave a field unchanged to keep its current setting. Enter a new password only when you want to replace the existing one.
+                  </p>
+
+                  <label className="routes-edit-field">
+                    <span>Expiry date and time <small>Optional</small></span>
+                    <input
+                      type="datetime-local"
+                      value={policyForm.expiresAt}
+                      onChange={(event) => setPolicyForm((current) => ({ ...current, expiresAt: event.target.value }))}
+                      disabled={isSavingPolicies}
+                    />
+                  </label>
+
+                  <label className="routes-edit-field">
+                    <span>New password <small>Leave blank to keep current password</small></span>
+                    <input
+                      type="password"
+                      value={policyForm.password}
+                      onChange={(event) => setPolicyForm((current) => ({ ...current, password: event.target.value }))}
+                      placeholder="Minimum 8 characters"
+                      autoComplete="new-password"
+                      disabled={isSavingPolicies}
+                    />
+                  </label>
+
+                  <label className="routes-edit-field">
+                    <span>Email restriction <small>Optional</small></span>
+                    <input
+                      type="email"
+                      value={policyForm.email}
+                      onChange={(event) => setPolicyForm((current) => ({ ...current, email: event.target.value }))}
+                      placeholder="name@example.com"
+                      disabled={isSavingPolicies}
+                    />
+                  </label>
+
+                  <label className="routes-edit-field">
+                    <span>Download limit <small>Optional</small></span>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={policyForm.downloadLimit}
+                      onChange={(event) => setPolicyForm((current) => ({ ...current, downloadLimit: event.target.value }))}
+                      placeholder="e.g. 5"
+                      disabled={isSavingPolicies}
+                    />
+                  </label>
+
+                  {policyError && <p className="routes-edit-error" role="alert">{policyError}</p>}
+
+                  <div className="routes-edit-footer">
+                    <button
+                      type="button"
+                      className="routes-edit-cancel"
+                      onClick={() => setEditingRoute(null)}
+                      disabled={isSavingPolicies}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="routes-edit-save"
+                      disabled={isSavingPolicies}
+                    >
+                      {isSavingPolicies ? <RefreshCw size={16} className="routes-spin" /> : <Save size={16} />}
+                      Save changes
+                    </button>
+                  </div>
+                </>
+              )}
+              {isLoadingPolicies && policyError && <p className="routes-edit-error" role="alert">{policyError}</p>}
+            </form>
+          </section>
+        </div>
+      )}
     </section>
   )
 }

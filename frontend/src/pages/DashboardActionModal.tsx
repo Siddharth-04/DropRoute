@@ -56,6 +56,9 @@ function DashboardActionModal({ mode, onClose, onSuccess }: DashboardActionModal
   const [files, setFiles] = useState<FileRecord[]>([])
   const [selectedFileId, setSelectedFileId] = useState('')
   const [expiresAt, setExpiresAt] = useState('')
+  const [password, setPassword] = useState('')
+  const [email, setEmail] = useState('')
+  const [downloadLimit, setDownloadLimit] = useState('')
   const [isLoadingFiles, setIsLoadingFiles] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
@@ -200,6 +203,21 @@ function DashboardActionModal({ mode, onClose, onSuccess }: DashboardActionModal
       return
     }
 
+    if (password && password.length < 8) {
+      setError('Password must be at least 8 characters long.')
+      return
+    }
+
+    if (email && !/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(email.trim())) {
+      setError('Please enter a valid email address.')
+      return
+    }
+
+    if (downloadLimit && (!/^\d+$/.test(downloadLimit) || Number(downloadLimit) < 1)) {
+      setError('Download limit must be a positive whole number.')
+      return
+    }
+
     setIsSubmitting(true)
     setError('')
 
@@ -207,6 +225,9 @@ function DashboardActionModal({ mode, onClose, onSuccess }: DashboardActionModal
       const response = await api.post<RouteResponse>('/api/v1/routes', {
         fileId: selectedFileId,
         expiresAt: expiresAt ? `${expiresAt}:00` : null,
+        password: password || null,
+        email: email.trim() || null,
+        downloadLimit: downloadLimit ? Number(downloadLimit) : null,
       })
 
       setCreatedRouteLink(`${window.location.origin}/d/${response.data.secureToken}`)
@@ -370,6 +391,43 @@ function DashboardActionModal({ mode, onClose, onSuccess }: DashboardActionModal
                 min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
               />
               <small className="dashboard-action-hint">Leave empty if the link should not expire automatically.</small>
+            </div>
+
+            <div className="dashboard-action-field">
+              <label className="dashboard-action-field-label" htmlFor="route-password">
+                Password protection <span>Optional</span>
+              </label>
+              <input id="route-password" type="password" value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Enter a password (minimum 8 characters)" minLength={8}
+                autoComplete="new-password" disabled={isSubmitting} />
+              <small className="dashboard-action-hint">
+                Recipients must enter this password before downloading.
+              </small>
+            </div>
+
+            <div className="dashboard-action-field">
+              <label className="dashboard-action-field-label" htmlFor="route-email">
+                Email restriction <span>Optional</span>
+              </label>
+              <input id="route-email" type="email" value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="name@example.com" autoComplete="off" disabled={isSubmitting} />
+              <small className="dashboard-action-hint">
+                Only the specified email address will be allowed to download.
+              </small>
+            </div>
+
+            <div className="dashboard-action-field">
+              <label className="dashboard-action-field-label" htmlFor="route-download-limit">
+                Download limit <span>Optional</span>
+              </label>
+              <input id="route-download-limit" type="number" min="1" step="1"
+                value={downloadLimit} onChange={(event) => setDownloadLimit(event.target.value)}
+                placeholder="e.g. 5" disabled={isSubmitting} />
+              <small className="dashboard-action-hint">
+                Set the maximum number of permitted downloads.
+              </small>
             </div>
 
             {error && <p className="dashboard-action-error" role="alert">{error}</p>}
